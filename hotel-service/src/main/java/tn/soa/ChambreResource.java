@@ -1,5 +1,6 @@
 package tn.soa;
 
+import io.quarkus.panache.common.Sort;
 import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -22,7 +23,10 @@ public class ChambreResource {
     }
 
     @GET
-    public List<Chambre> lister() { return Chambre.listAll(); }
+    public List<Chambre> lister(@QueryParam("page") @DefaultValue("0") int page,
+                                @QueryParam("size") @DefaultValue("5") int size) {
+        return Chambre.findAll(Sort.by("id")).page(page, size).list();
+    }
 
     @GET @Path("/{id}")
     public Chambre consulter(@PathParam("id") Long id) {
