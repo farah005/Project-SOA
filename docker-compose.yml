@@ -1,0 +1,34 @@
+# first build the jars:  in each service folder run  ./mvnw package -DskipTests
+services:
+  paiement-service:
+    build: { context: ./paiement-service, dockerfile: src/main/docker/Dockerfile.jvm }
+    ports: ["8081:8081"]
+    environment: &svc
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:h2:file:/tmp/data
+      QUARKUS_OTEL_SDK_DISABLED: "false"
+      QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
+  hotel-service:
+    build: { context: ./hotel-service, dockerfile: src/main/docker/Dockerfile.jvm }
+    ports: ["8082:8082"]
+    environment: *svc
+  vol-service:
+    build: { context: ./vol-service, dockerfile: src/main/docker/Dockerfile.jvm }
+    ports: ["8083:8083"]
+    environment: *svc
+  platform-api:
+    build: { context: ./platform-api, dockerfile: src/main/docker/Dockerfile.jvm }
+    ports: ["8080:8080"]
+    depends_on: [paiement-service, hotel-service, vol-service]
+    environment:
+      <<: *svc
+      PAYMENT_SERVICE_URL: http://paiement-service:8081
+      HOTEL_SERVICE_URL: http://hotel-service:8082
+      FLIGHT_SERVICE_URL: http://vol-service:8083
+      DEMO_USER_ALICE_PASSWORD: ${DEMO_USER_ALICE_PASSWORD:?Set DEMO_USER_ALICE_PASSWORD in .env}
+      DEMO_USER_BOB_PASSWORD: ${DEMO_USER_BOB_PASSWORD:?Set DEMO_USER_BOB_PASSWORD in .env}
+      DEMO_USER_ADMIN_PASSWORD: ${DEMO_USER_ADMIN_PASSWORD:?Set DEMO_USER_ADMIN_PASSWORD in .env}
+      DEMO_USER_FARAH_PASSWORD: ${DEMO_USER_FARAH_PASSWORD:?Set DEMO_USER_FARAH_PASSWORD in .env}
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    ports: ["16686:16686"]

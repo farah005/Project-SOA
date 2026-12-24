@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Travel Reservation</title>
+<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:auto;padding:16px}
+input,button{padding:8px;margin:4px;font:inherit}article{border:1px solid #999;border-radius:8px;padding:8px;margin:8px 0}</style>
+</head><body>
+<h1>Travel Reservation</h1>
+<fieldset><legend>Sign in</legend>
+<label>User <input id="user" value="alice"></label><label>Password <input id="pass" type="password"></label>
+<label>Payment account <input id="account"></label></fieldset>
+<fieldset><legend>Search</legend>
+<label>Destination <input id="destination" value="Paris"></label><label>Travelers <input id="travelers" type="number" min="1" max="9" value="1"></label>
+<label>Check-in <input id="checkIn" type="date"></label><label>Check-out <input id="checkOut" type="date"></label>
+<button id="search">Search</button><button id="mine">My bookings</button></fieldset>
+<p id="message" role="status"></p><div id="results"></div>
+<script>
+const $ = id => document.getElementById(id);
+let busy = false;
+async function api(path, options = {}, auth = true) {
+  const headers = {'Content-Type': 'application/json', ...options.headers};
+  if (auth) headers.Authorization = 'Basic ' + btoa($('user').value + ':' + $('pass').value);
+  const r = await fetch('/api/v1' + path, {...options, headers});
+  const body = await r.json().catch(() => null);
+  return {status: r.status, body};
+}
+function card(text, label, action) {
+  const a = document.createElement('article');
+  a.append(Object.assign(document.createElement('p'), {textContent: text}));
+  if (label) {
+    const b = Object.assign(document.createElement('button'), {textContent: label});
+    b.onclick = () => run(action);
+    a.append(b);
+  }
+  $('results').append(a);
+}
+async function run(action) {
+  if (busy) return;
+  busy = true; $('message').textContent = 'Please wait...';
+  try { await action(); } catch (e) { $('message').textContent = 'The server cannot be reached.'; }
+  busy = false;
+}
+const explain = r => r.status === 401 ? 'Wrong user or password.' : (r.body?.detail || r.body?.error || 'Error ' + r.status);
+$('search').onclick = () => run(async () => {
+  const nights = (new Date($('checkOut').value) - new Date($('checkIn').value)) / 86400000;
+  $('results').replaceChildren();
+  if (!(nights >= 1)) { $('message').textContent = 'Choose check-in and check-out dates.'; return; }
+  const trip = {travelers: +$('travelers').value, checkIn: $('checkIn').value, checkOut: $('checkOut').value};
+  const r = await api(`/offers?destination=${encodeURIComponent($('destination').value)}&travelers=${trip.travelers}&nights=${nights}`, {}, false);
+  if (r.status !== 200) { $('message').textContent = explain(r); return; }
+  $('message').textContent = r.body.length ? 'Prices are rechecked when you book.' : 'No offers found.';
+  for (const o of r.body) {
+    const key = crypto.randomUUID();   // same key if this button is clicked again
+    card(`${o.flight} to ${o.destination} + ${o.hotel || 'Room'} (${o.roomType}): ${o.total} ${o.currency}`, 'Book and pay', async () => {
+      if (!confirm(`Pay ${o.total} ${o.currency}?`)) { $('message').textContent = ''; return; }
+      const res = await api('/bookings', {method: 'POST', headers: {'Idempotency-Key': key},
+        body: JSON.stringify({...trip, flight: o.flight, roomId: o.roomId, account: $('account').value})});
+      $('message').textContent = res.body?.status ? `Booking ${res.body.status}. ${res.body.error || ''}` : explain(res);
+    });
+  }
+});
+async function showMine() {
+  const r = await api('/bookings');
+  $('results').replaceChildren();
+  if (r.status !== 200) { $('message').textContent = explain(r); return; }
+  $('message').textContent = r.body.length ? '' : 'No bookings yet.';
+  for (const b of r.body)
+    card(`${b.flight}, ${b.checkIn} to ${b.checkOut}: ${b.status}, ${b.totalAmount ?? '-'} ${b.currency}`,
+      b.status === 'CONFIRMED' ? 'Cancel' : null, async () => {
+        if (!confirm('Cancel this booking and refund the payment?')) { $('message').textContent = ''; return; }
+        const c = await api(`/bookings/${b.id}/cancellation`, {method: 'POST'});
+        await showMine();
+        $('message').textContent = c.body?.status || explain(c);
+      });
+}
+$('mine').onclick = () => run(showMine);
+</script></body></html>

@@ -48,6 +48,10 @@ public class ChambreResource {
         c.type = data.type;
         c.capacite = data.capacite;
         c.nombreDispo = data.nombreDispo;
+        c.hotel = data.hotel;
+        c.ville = data.ville;
+        c.etoiles = data.etoiles;
+        c.prix = data.prix;
         return c;
     }
 

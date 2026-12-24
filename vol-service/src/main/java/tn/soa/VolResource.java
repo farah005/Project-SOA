@@ -43,6 +43,11 @@ public class VolResource {
     public Vol modifier(@PathParam("numero") String numero, @Valid Vol data) {
         Vol v = trouver(numero);
         v.siegesDispo = data.siegesDispo;
+        v.origine = data.origine;
+        v.destination = data.destination;
+        v.dateDepart = data.dateDepart;
+        v.heureDepart = data.heureDepart;
+        v.prix = data.prix;
         return v;
     }
 

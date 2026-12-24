@@ -1,3 +1,5 @@
+> Version 1.1 ajoute `platform-api` (port 8080) et la saga de réservation : voir [RUN.md](RUN.md). Les bases sont désormais des fichiers H2 (données conservées).
+
 # Project-SOA
 
 Projet d'architecture orientée services (SOA) composé de trois microservices REST indépendants, développés avec [Quarkus](https://quarkus.io/) (Java 21).

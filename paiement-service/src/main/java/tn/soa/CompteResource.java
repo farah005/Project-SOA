@@ -19,6 +19,13 @@ public class CompteResource {
         return c;
     }
 
+    private Compte verrouiller(String numero) {
+        Compte c = Compte.find("numero", numero)
+                .withLock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE).firstResult();
+        if (c == null) throw new NotFoundException("Compte introuvable : " + numero);
+        return c;
+    }
+
     @GET
     public List<Compte> lister() {
         return Compte.listAll();
@@ -40,8 +47,9 @@ public class CompteResource {
 
     @PUT @Path("/{numero}") @Transactional
     public Compte modifier(@PathParam("numero") String numero, @Valid Compte data) {
-        Compte c = trouver(numero);
+        Compte c = verrouiller(numero);
         c.solde = data.solde;
+        c.proprietaire = data.proprietaire;
         return c;                       // modification auto sauvegardée à la fin de la transaction
     }
 
@@ -53,17 +61,17 @@ public class CompteResource {
 
     @POST @Path("/{numero}/depot") @Transactional
     public Compte depot(@PathParam("numero") String numero, @Valid Operation op) {
-        Compte c = trouver(numero);
-        c.solde += op.montant();
+        Compte c = verrouiller(numero);
+        c.solde = c.solde.add(op.montant());
         return c;
     }
 
     @POST @Path("/{numero}/retrait") @Transactional
     public Compte retrait(@PathParam("numero") String numero, @Valid Operation op) {
-        Compte c = trouver(numero);
-        if (c.solde < op.montant())
+        Compte c = verrouiller(numero);
+        if (c.solde.compareTo(op.montant()) < 0)
             throw new BadRequestException("Solde insuffisant");
-        c.solde -= op.montant();
+        c.solde = c.solde.subtract(op.montant());
         return c;
     }
 }
