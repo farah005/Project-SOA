@@ -1,39 +1,57 @@
-> Version 1.1 ajoute `platform-api` (port 8080) et la saga de réservation : voir [RUN.md](RUN.md). Les bases sont désormais des fichiers H2 (données conservées).
-
 # Project-SOA
 
-Projet d'architecture orientée services (SOA) composé de trois microservices REST indépendants, développés avec [Quarkus](https://quarkus.io/) (Java 21).
+Plateforme de réservation de tours (vol + hôtel + paiement) en architecture orientée services. Elle se compose de quatre microservices REST développés avec [Quarkus](https://quarkus.io/) (Java 21) et d'un frontend React.
 
-| Service | Rôle | Port | Ressource |
+| Service | Rôle | Port | Ressources |
 |---|---|---|---|
-| `paiement-service` | Comptes bancaires : dépôt, retrait | 8081 | `/comptes` |
-| `hotel-service` | Chambres d'hôtel : réserver, libérer | 8082 | `/chambres` |
-| `vol-service` | Vols : réserver, libérer des sièges | 8083 | `/vols` |
+| `platform-api` | Réservation de tour : orchestrateur de la saga (vol → hôtel → paiement, avec compensation) | 8080 | `/api/v1/bookings`, `/api/v1/offers`, `/api/v1/sejours` |
+| `paiement-service` | Comptes bancaires : dépôt, retrait, paiement et remboursement | 8081 | `/comptes`, `/api/v1/payments` |
+| `hotel-service` | Chambres d'hôtel : réserver, libérer | 8082 | `/chambres`, `/api/v1/hotel-reservations` |
+| `vol-service` | Vols : réserver, libérer des sièges | 8083 | `/vols`, `/api/v1/flight-reservations` |
+| `frontend` | Interface web (React + Vite) | — | — |
 
-Chaque service possède sa propre base H2 en mémoire et peut être lancé séparément.
+Chaque service possède sa propre base H2, stockée dans un fichier (dossier `data/`, données conservées entre deux redémarrages), et peut être lancé séparément.
+
+## Documentation du livrable
+
+| Document | Contenu |
+|---|---|
+| [RUN.md](RUN.md) | **Procédure de mise en marche** de l'ensemble des microservices, tests et démonstration de panne |
+| [docs/API_BONNES_PRATIQUES.md](docs/API_BONNES_PRATIQUES.md) | Bonnes pratiques, patterns et **codes HTTP** des APIs paiement, hôtel et vol |
+| [docs/PATTERNS_SAGA.md](docs/PATTERNS_SAGA.md) | **Patterns du microservice de réservation de tour** : orchestration, compensation, tolérance aux pannes, idempotence, cohérence et réconciliation |
+| Swagger UI / OpenAPI | Documentation OpenAPI générée par chaque service : `http://localhost:<port>/q/swagger-ui` et `http://localhost:<port>/q/openapi` |
+| [docs/](docs/) | Documents de conception (PRD, design, conception technique, stack) |
 
 ## Prérequis
 
 - Java 21
 - Maven (ou le wrapper fourni `./mvnw`, rien à installer)
+- Python 3 (test de bout en bout), Node.js (frontend, optionnel)
 
 ## Structure du projet
 
 ```
 Project-SOA/
-├── paiement-service/
-├── hotel-service/
-└── vol-service/
+├── platform-api/       # orchestrateur de la saga (port 8080)
+├── paiement-service/   # port 8081
+├── hotel-service/      # port 8082
+├── vol-service/        # port 8083
+├── frontend/           # interface React
+├── docs/               # documentation
+├── docker-compose.yml
+├── RUN.md              # procédure de démarrage
+└── test_e2e.py         # test de bout en bout
 ```
 
 ## Lancer les services
 
-Dans trois terminaux différents :
+La procédure complète, avec les variables d'environnement à définir, est dans [RUN.md](RUN.md). En résumé, dans quatre terminaux différents (sous Windows, utiliser `mvnw.cmd`) :
 
 ```shell
 cd paiement-service && ./mvnw quarkus:dev
 cd hotel-service    && ./mvnw quarkus:dev
 cd vol-service      && ./mvnw quarkus:dev
+cd platform-api     && ./mvnw quarkus:dev
 ```
 
 Le mode dev active le rechargement à chaud. Pour chaque service, remplacer `<port>` par son port :
@@ -42,7 +60,7 @@ Le mode dev active le rechargement à chaud. Pour chaque service, remplacer `<po
 - Swagger UI : `http://localhost:<port>/q/swagger-ui/`
 - OpenAPI : `http://localhost:<port>/q/openapi`
 
-> Les bases sont en mémoire et démarrent vides : les données sont perdues à chaque redémarrage. Créez d'abord une donnée (compte, chambre ou vol) avant de tester les autres routes.
+> Les bases sont des fichiers H2 (dossier `data/` de chaque service) : les données sont conservées entre deux redémarrages. Pour repartir de zéro, arrêter les services et supprimer les dossiers `data`. Créez d'abord une donnée (compte, chambre ou vol) avant de tester les autres routes.
 
 ## paiement-service (port 8081)
 
@@ -131,4 +149,4 @@ Tests : `./mvnw test`
 - Quarkus REST (Jackson)
 - Hibernate Validator
 - SmallRye OpenAPI / Swagger UI
-- H2 (base en mémoire)
+- H2 (base stockée dans un fichier)
